@@ -55,11 +55,17 @@ make_shim "$BUILD_DIR/clangxx-shim" "$REAL_CLANGXX"
 
 cd "$BUILD_DIR"
 
+# --enable-external-build: libvpx's darwin toolchain setup otherwise calls
+# xcrun/xcodebuild itself (configure.sh) to locate clang/ar/as and probe the
+# SDK/Xcode versions, which cannot work on Linux. In external-build mode it
+# takes CC/CXX/AS/AR/... from the environment and skips those probes.
 CC="$BUILD_DIR/clang-shim" \
 CXX="$BUILD_DIR/clangxx-shim" \
+AS="$BUILD_DIR/clang-shim -c" \
 AR="$LLVM_AR" RANLIB="$LLVM_RANLIB" STRIP="$LLVM_STRIP" NM="$LLVM_NM" \
 "$LIBVPX_SRC/configure" \
     --target=arm64-darwin-gcc \
+    --enable-external-build \
     --disable-examples \
     --disable-tools \
     --disable-docs \
