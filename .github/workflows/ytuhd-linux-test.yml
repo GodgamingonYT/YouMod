@@ -1,0 +1,84 @@
+name: YTUHD Linux build test
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build YTUHD on Linux
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout fork (patch scripts)
+        uses: actions/checkout@v7
+        with:
+          path: _fork
+
+      - name: Install Dependencies
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install make ldid meson ninja llvm
+          echo "/home/linuxbrew/.linuxbrew/bin" >> $GITHUB_PATH
+          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
+          echo "$(brew --prefix llvm)/bin" >> $GITHUB_PATH
+          echo "THEOS=${{ github.workspace }}/theos" >> $GITHUB_ENV
+
+      - name: Get theos commit
+        run: |
+          get_commit_hash() {
+            local repo_url=$1
+            git ls-remote "$repo_url" HEAD | awk '{print substr($1,1,7)}'
+          }
+          echo "THEOS_COMMIT=$(get_commit_hash "https://github.com/roothide/theos")" >> $GITHUB_ENV
+
+      - name: Cache Theos
+        id: cache-theos
+        uses: actions/cache@v6
+        with:
+          path: theos
+          key: 16.5-SDK-${{ env.THEOS_COMMIT }}
+
+      - name: Setup Theos
+        if: ${{ steps.cache-theos.outputs.cache-hit != 'true' }}
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-src: 'https://github.com/roothide/theos'
+          theos-sdks: 'https://github.com/Tonwalter888/iOS-16.5-SDK'
+          theos-sdks-branch: 'main'
+
+      - name: Clone headers
+        run: |
+          if [ ! -d "$THEOS/include/YouTubeHeader" ]; then
+            git clone --quiet --depth=1 https://github.com/PoomSmart/YouTubeHeader.git "$THEOS/include/YouTubeHeader"
+          fi
+          if [ ! -d "$THEOS/include/PSHeader" ]; then
+            git clone --quiet --depth=1 https://github.com/PoomSmart/PSHeader.git "$THEOS/include/PSHeader"
+          fi
+
+      - name: Fix Theos od broken pipe issue
+        run: sed -i 's/od -c "$i" | head/od -c "$i" 2>\/dev\/null | head/g' "$THEOS/bin/convert_xml_plist.sh"
+
+      - name: Clone YTUHD
+        run: git clone --quiet --depth=1 --recurse-submodules https://github.com/PoomSmart/YTUHD.git
+
+      - name: Apply Linux patch to YTUHD vendor scripts
+        run: |
+          cp _fork/.github/ytuhd-linux/build_libvpx.sh YTUHD/vendor/build_libvpx.sh
+          cp _fork/.github/ytuhd-linux/build_dav1d.sh YTUHD/vendor/build_dav1d.sh
+          chmod +x YTUHD/vendor/build_libvpx.sh YTUHD/vendor/build_dav1d.sh
+
+      - name: Build YTUHD
+        run: |
+          cd YTUHD
+          make libvpx dav1d
+          ls -lh vendor/libvpx_ios/libvpx.a vendor/dav1d_ios/libdav1d.a
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless SIDELOAD=1
+          ls -lh packages/
+
+      - name: Upload YTUHD deb
+        uses: actions/upload-artifact@v6
+        with:
+          name: ytuhd-linux-test
+          path: YTUHD/packages/*.deb
+          if-no-files-found: error
