@@ -244,6 +244,22 @@ jobs:
       - name: Clone YTUHD
         if: ${{ inputs.ytuhd }}
         run: git clone --quiet --depth=1 --recurse-submodules https://github.com/PoomSmart/YTUHD.git
+
+      - name: Checkout fork patch scripts
+        if: ${{ inputs.ytuhd }}
+        uses: actions/checkout@v7
+        with:
+          path: _fork
+
+      - name: Apply Linux patch to YTUHD vendor scripts
+        if: ${{ inputs.ytuhd }}
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> $GITHUB_PATH
+          cp _fork/.github/ytuhd-linux/build_libvpx.sh YTUHD/vendor/build_libvpx.sh
+          cp _fork/.github/ytuhd-linux/build_dav1d.sh YTUHD/vendor/build_dav1d.sh
+          chmod +x YTUHD/vendor/build_libvpx.sh YTUHD/vendor/build_dav1d.sh
            
       - name: Clone Return-YouTube-Dislikes
         if: ${{ inputs.ryd }}
