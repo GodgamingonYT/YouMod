@@ -28,7 +28,7 @@ on:
 
       ytuhd:
         description: "Integrate YTUHD (NECESSARY ON PRE-A18 DEVICES!)"
-        default: true
+        default: false
         required: false
         type: boolean
 
