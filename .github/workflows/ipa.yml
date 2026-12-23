@@ -208,7 +208,8 @@ jobs:
       - name: Install minimal Theos toolchain for Mach-O compaction
         run: |
           set -euo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq libxml2
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-16 || true
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libxml2.so.2 ]; then sudo ln -sf "$(ls /usr/lib/x86_64-linux-gnu/libxml2.so.* | head -1)" /usr/lib/x86_64-linux-gnu/libxml2.so.2; fi
           THEOS_DIR="${RUNNER_TEMP}/theos"
           echo "THEOS=${THEOS_DIR}" >> "$GITHUB_ENV"
           git clone --depth 1 https://github.com/theos/theos.git "${THEOS_DIR}"
