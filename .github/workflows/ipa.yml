@@ -205,27 +205,6 @@ jobs:
           fi
           cyan -i youtube.ipa -o stage.ipa -uwef *.deb -n "${{ inputs.display_name }}" -b ${{ inputs.bundle_id }} $icon_arg
           
-      - name: Install minimal Theos toolchain for Mach-O compaction
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-16 || true
-          if [ ! -e /usr/lib/x86_64-linux-gnu/libxml2.so.2 ]; then sudo ln -sf "$(ls /usr/lib/x86_64-linux-gnu/libxml2.so.* | head -1)" /usr/lib/x86_64-linux-gnu/libxml2.so.2; fi
-          THEOS_DIR="${RUNNER_TEMP}/theos"
-          echo "THEOS=${THEOS_DIR}" >> "$GITHUB_ENV"
-          git clone --depth 1 https://github.com/theos/theos.git "${THEOS_DIR}"
-          mkdir -p "${THEOS_DIR}/toolchain/linux/iphone"
-          curl -fsSL "https://github.com/sbingner/llvm-project/releases/latest/download/linux-ios-arm64e-clang-toolchain.tar.lzma" -o "${RUNNER_TEMP}/toolchain.tar.lzma"
-          tar --lzma --no-same-owner --strip-components=1 -xf "${RUNNER_TEMP}/toolchain.tar.lzma" -C "${THEOS_DIR}/toolchain/linux/iphone"
-          rm -f "${RUNNER_TEMP}/toolchain.tar.lzma"
-          mkdir -p "${THEOS_DIR}/sdks"
-          curl -fsSL "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS14.5.sdk.tar.xz" -o "${RUNNER_TEMP}/iPhoneOS14.5.sdk.tar.xz"
-          tar --no-same-owner -xf "${RUNNER_TEMP}/iPhoneOS14.5.sdk.tar.xz" -C "${THEOS_DIR}/sdks"
-          rm -f "${RUNNER_TEMP}/iPhoneOS14.5.sdk.tar.xz"
-          if [ ! -e /usr/lib/x86_64-linux-gnu/libtinfo.so.5 ] && [ -e /usr/lib/x86_64-linux-gnu/libtinfo.so.6 ]; then sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5; fi
-          test -x "${THEOS_DIR}/toolchain/linux/iphone/bin/clang"
-          "${THEOS_DIR}/toolchain/linux/iphone/bin/clang" --version
-          ls "${THEOS_DIR}/sdks"
-
       - name: Check Mach-O header room (compact if needed)
         run: |
           python3 YouMod/tools/machohdr.py check \
